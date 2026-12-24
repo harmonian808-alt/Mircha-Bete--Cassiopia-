@@ -1,0 +1,8 @@
+{
+  "total_listings": 260,
+  "comparable_listings": 137,
+  "postgresql_version": "16.16",
+  "restore_verified": true,
+  "api_tests_passed": true,
+  "team_listings_added": 100
+}
