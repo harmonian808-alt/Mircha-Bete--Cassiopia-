@@ -2,6 +2,7 @@ import React, { useLayoutEffect, useState } from 'react';
 import pages from './stitch-pages.json';
 import './stitch.css';
 import { loadHomes, liveScript, liveDom } from './live.js';
+import ChatWidget from './ChatWidget.jsx';
 
 const routes = {
   FairRentChecker: 'checker',
@@ -67,9 +68,12 @@ export default function App() {
     }
   }
   if (!homes && !failed) return <p style={{ padding: 40 }}>Loading homes…</p>;
-  return <>
+   return <>
     {failed && <p role="alert" style={{ background: '#b3261e', color: '#fff', padding: 10, textAlign: 'center' }}>
       Could not load real adverts. The figures below are sample data.</p>}
+
     <div key={page} data-screen={page} onClick={navigate} dangerouslySetInnerHTML={{ __html: pages[page].html }} />
+
+    <ChatWidget />
   </>;
 }
