@@ -1,77 +1,53 @@
 # Mircha Bete database and API
 
-PostgreSQL is the system of record. The JSON files are de-identified seed snapshots, and the CSV is for review. The API reads PostgreSQL tables and views through SQLAlchemy.
+PostgreSQL stores original adverts and their assigned property groups. FastAPI reads the grouped views for listings, rent comparisons, areas and trends.
 
-## Start with Docker
+## Included data
 
-From this folder, run
+The supplied files yielded 431 records with usable advert links. These represent 412 distinct links and 411 estimated property groups. The snapshot contains 323 eligible groups, of which 316 have the fields required for comparisons. These are estimates, not confirmed unique buildings.
 
-~~~sh
-docker compose up --build
-~~~
+The additional file contained 37 records without an advert link. They were excluded because their original sources cannot be checked. The earlier team_listings.json contained 100 records pointing to only four channel or site homepages, so those were also excluded from property calculations. No phone fields or raw advert descriptions were imported.
 
-The API is available at http://localhost:8000/docs. PostgreSQL data persists in the named volume. The included credentials are for local development only. Set private credentials and restrict network access before deploying.
+The original input files were not independently verified against live websites. See data/grouping-report.json for the counts and the example group.
 
-## Restore the database dump instead
+## How grouping works
 
-Create an empty PostgreSQL database, then run
+Identical source URLs are stored once. Repeated input rows are counted in input_count. Separate links are grouped when the normalized area, property type, bedroom count and currency match, both prices and sizes are known, the prices differ by at most 6%, and sizes differ by at most 6% or 3 square metres, whichever is larger. Known floors must agree. Every member must match every other member, which avoids chains of weak matches. Missing sizes prevent automatic grouping across different links.
 
-~~~sh
-psql -d mircha_bete -v ON_ERROR_STOP=1 -f Mircha_Bete_PostgreSQL.sql
-~~~
+These are possible matches. Similar units in the same building can be incorrectly grouped, and repeats with missing details can be missed. Review the example and other groups before treating them as confirmed. All original links remain in adverts. To review a group, inspect its adverts and assign an advert to a new or existing properties.id when appropriate. The views immediately reflect the assignment. Keep match_reason updated during review.
 
-The dump includes the schema, data, views, indexes and Alembic version. It was restored into a second PostgreSQL 16 database during validation. Run the API with DATABASE_URL pointing at that database.
+property_listings chooses one eligible, most recently captured advert per group, with a stable ID tie-breaker. Comparable_properties filters for eligible monthly prices with the necessary fields. Benchmarks, quartiles, classifications and trends use that view, so each property group contributes one price. A minimum of five groups is required. Currencies are kept separate. Trend dates use posted_at when present and captured_at otherwise.
 
-## Run without Docker
+## Run locally
 
-~~~sh
-python -m venv .venv
-# Activate the virtual environment for your operating system.
-pip install -r requirements.txt
-alembic upgrade head
-python -m app.seed
-uvicorn app.main:app --reload
-~~~
+Start PostgreSQL 16 with Docker Compose from this folder
 
-Set DATABASE_URL to your PostgreSQL connection URL before running these commands. The local default is documented in app/database.py. Use an empty database for the initial migration. The seed can be imported repeatedly without duplicating rows.
+    docker compose up -d
 
-## Dataset coverage
+The initialization scripts run only on a new volume. If you already have PostgreSQL or Neon, create a fresh database and apply schema.sql followed by seed.sql using your SQL client. Do not run these scripts against an unrelated existing database.
 
-See data/validation_summary.json and data/listings.csv for the exact snapshot.
+Set DATABASE_URL to your database connection URL. For the included local Compose database, use postgresql://mircha:mircha_local@localhost:5432/mircha_bete
 
-- Ethiopia Property Centre supplied 112 listings from public rental pages 40–45. Prices were kept in the source currency, USD.
-- BetDelala supplied 6 listings after conservative URL privacy filtering.
-- KirayAddis supplied 3 indexed public listing records. They are marked for review because the site requires JavaScript to render its listings.
-- The public YourDelala Telegram preview supplied 39 rental posts. Their fields are incomplete, so they remain under review. None currently qualifies for a benchmark.
+Install Python dependencies and start the API from this folder
 
-There are 160 stored listings, 56 comparable listings after duplicate-candidate exclusion, and 3 supported segments. The supported segments are Bole houses with 3, 4 or 5 bedrooms in USD. ETB and Telegram coverage still need more verified records. No currency conversion is applied. The sample is not representative of all Addis Ababa rents.
+    python -m pip install -r requirements.txt
+    python -m uvicorn app.main:app --reload --port 8000
 
-Prices are advertised asking prices. Unknown posting dates remain null. Capture dates record when the source or search index was consulted. A minimum of five comparable listings is required for an answer. Candidate duplicates are excluded pending review. The dataset contains no seller-name, phone, handle or raw-description fields. Public source links may lead to pages that display contact information.
+Open http://localhost:8000/docs for API documentation. The frontend runs separately. Set MIRCHA_API_TARGET in the frontend environment if the API is on another address.
 
-## API
+## Checks and rebuilding
 
-Examples
+    node --test tests/grouping.test.mjs
+    node build.mjs
 
-~~~text
-GET /api/v1/benchmarks?area=Bole&bedrooms=3&property_type=house&currency=USD&asking_price=3000
-GET /api/v1/areas?bedrooms=3&property_type=house&currency=USD
-GET /api/v1/trends?area=Bole&bedrooms=3&property_type=house&currency=USD&start=2026-01-01&split=2026-07-01&end=2027-01-01
-GET /api/v1/listings?currency=USD
-GET /api/v1/sources/status
-~~~
+The build command regenerates seed.sql from data/adverts.json. It is intended for a fresh database. Reapplying the seed does not update existing rows. For new records, review and assign property groups before adding them to an existing database. The API does not automatically regroup new records.
 
-Trends require five listings in each period. End dates are exclusive. Date filters use the posting date when known, otherwise the capture date. An insufficient-data response is expected when history is sparse.
+For integration tests, use a disposable seeded PostgreSQL database, set DATABASE_URL and install requirements-dev.txt
 
-The TypeScript client in client/mircha-api.ts is ready to copy into the React app. The existing Stitch frontend still uses its preview data until its controls are wired to the API. Set VITE_API_BASE_URL to the API base and CORS_ORIGINS on the backend to the frontend origin.
+    python -m unittest discover -s tests -p "test_*.py"
 
-## Collection and review
+The API supports grouped homes, source links, stats, benchmarks, areas and trends. The homepage shows ETB listings. The rent checker and area comparisons support ETB and USD separately.
 
-The source URLs are recorded per listing. Review source terms and robots guidance before refreshing. The collector uses public pages and the public Telegram web preview, with delays between requests. It does not access private channels or bypass sign-in.
+## Verification
 
-~~~sh
-python -m app.collect
-~~~
-
-New de-identified results go to data/incoming without replacing the frozen seed. KirayAddis requires a separate review of public indexed listing pages. Review new records, resolve duplicate candidates in duplicate_decisions, and explicitly update the seed snapshot before importing it. The current seed is data/seed_records.json. Run python -m app.build_seed to regenerate db/seed.sql and the review CSV.
-
-Price calculations use PostgreSQL percentiles. The database keeps observations separate from listings and retains capture timestamps. No raw advert text is persisted.
+Three grouping tests and four FastAPI integration tests passed against a local PostgreSQL instance. The integration tests checked group counts, retained links, benchmark medians and insufficient-data responses. The supplied seed loaded successfully. No existing cloud database was changed.
