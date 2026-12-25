@@ -1,0 +1,8 @@
+.env
+.venv/
+__pycache__/
+*.pyc
+data/incoming/
+data/collected.json
+data/epc_adjacent.json
+data/kiray_index.json

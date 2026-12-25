@@ -1,15 +1,27 @@
 services:
-  postgres:
+  db:
     image: postgres:16
     environment:
       POSTGRES_DB: mircha_bete
       POSTGRES_USER: mircha
-      POSTGRES_PASSWORD: mircha_local
+      POSTGRES_PASSWORD: mircha_dev
     ports:
       - "127.0.0.1:5432:5432"
     volumes:
-      - mircha_data:/var/lib/postgresql/data
-      - ./schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
-      - ./seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
+      - mircha_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mircha -d mircha_bete"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+  api:
+    build: .
+    environment:
+      DATABASE_URL: postgresql+psycopg://mircha:mircha_dev@db:5432/mircha_bete
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
 volumes:
-  mircha_data:
+  mircha_pgdata:
