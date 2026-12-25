@@ -1,8 +1,7 @@
 
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import date, datetime, time, timezone
 from typing import Literal
 from pathlib import Path
-import os
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
@@ -14,7 +13,7 @@ from .ai_service import ask_gemini
 from .database import engine
 
 
-app = FastAPI(title="Mircha Bete", version="1.0.0")
+app = FastAPI(title="Mircha Bete", version="2.0.0")
 
 app.add_middleware(
     CORSMiddleware,
@@ -35,15 +34,30 @@ MIN_COUNT = 5
 
 def run(sql, params=None):
     with engine.connect() as conn:
-        return [dict(row) for row in conn.execute(text(sql), params or {}).mappings()]
+        return [
+            dict(row)
+            for row in conn.execute(
+                text(sql), params or {}
+            ).mappings()
+        ]
 
 
 def resolve_area(value):
+    if not value:
+        return None
+
     rows = run(
-        "SELECT area FROM area_aliases WHERE lower(alias)=lower(:value)",
+        """
+        SELECT DISTINCT area
+        FROM comparable_properties
+        WHERE LOWER(area) = LOWER(:value)
+        LIMIT 1
+        """,
         {"value": value.strip()}
     )
+
     return rows[0]["area"] if rows else None
+
 
 def resolve_areas(value):
     canonical = resolve_area(value)
@@ -53,69 +67,121 @@ def resolve_areas(value):
 
     rows = run(
         """
-        SELECT name
-        FROM areas
-        WHERE LOWER(name) = LOWER(:canonical)
-           OR LOWER(name) LIKE LOWER(:canonical) || ' %'
-        ORDER BY name
+        SELECT DISTINCT area
+        FROM comparable_properties
+        WHERE LOWER(area) = LOWER(:canonical)
+           OR LOWER(area) LIKE LOWER(:canonical) || ' %'
+        ORDER BY area
         """,
         {"canonical": canonical}
     )
 
-    return [row["name"] for row in rows]
+    return [row["area"] for row in rows]
 
-def summary(area, bedrooms, currency, property_type=None, start=None, end=None):
-    params = dict(
-        area=area,
-        beds=bedrooms,
-        currency=currency,
-        typ=property_type,
-        start=start,
-        end=end
-    )
 
-    where = """area=:area AND bedrooms=:beds AND currency=:currency
-      AND (CAST(:typ AS text) IS NULL OR property_type=CAST(:typ AS text))
-      AND (CAST(:start AS timestamptz) IS NULL OR COALESCE(posted_at,captured_at)>=CAST(:start AS timestamptz))
-      AND (CAST(:end AS timestamptz) IS NULL OR COALESCE(posted_at,captured_at)<CAST(:end AS timestamptz))"""
+def summary(area, bedrooms, currency, property_type=None,
+            start=None, end=None):
 
-    result = run("""SELECT count(*) AS count,
-      percentile_cont(0.5) WITHIN GROUP (ORDER BY price_amount) AS median,
-      percentile_cont(0.25) WITHIN GROUP (ORDER BY price_amount) AS p25,
-      percentile_cont(0.75) WITHIN GROUP (ORDER BY price_amount) AS p75,
-      min(COALESCE(posted_at,captured_at)) AS first_date,
-      max(COALESCE(posted_at,captured_at)) AS last_date,
-      max(captured_at) AS latest_capture
-      FROM comparable_listings WHERE """ + where, params)[0]
+    params = {
+        "area": area,
+        "beds": bedrooms,
+        "currency": currency,
+        "typ": property_type,
+        "start": start,
+        "end": end
+    }
+
+    where = """
+        area = :area
+        AND bedrooms = :beds
+        AND currency = :currency
+        AND (
+            CAST(:typ AS text) IS NULL
+            OR property_type = CAST(:typ AS text)
+        )
+        AND (
+            CAST(:start AS timestamptz) IS NULL
+            OR COALESCE(posted_at, captured_at)
+                >= CAST(:start AS timestamptz)
+        )
+        AND (
+            CAST(:end AS timestamptz) IS NULL
+            OR COALESCE(posted_at, captured_at)
+                < CAST(:end AS timestamptz)
+        )
+    """
+
+    result = run(
+        """
+        SELECT
+            COUNT(*) AS count,
+            percentile_cont(0.5)
+                WITHIN GROUP (ORDER BY price_amount) AS median,
+            percentile_cont(0.25)
+                WITHIN GROUP (ORDER BY price_amount) AS p25,
+            percentile_cont(0.75)
+                WITHIN GROUP (ORDER BY price_amount) AS p75,
+            MIN(COALESCE(posted_at, captured_at)) AS first_date,
+            MAX(COALESCE(posted_at, captured_at)) AS last_date,
+            MAX(captured_at) AS latest_capture
+        FROM comparable_properties
+        WHERE
+        """ + where,
+        params
+    )[0]
 
     count = result["count"]
 
-    basis = dict(
-        area=area,
-        bedrooms=bedrooms,
-        currency=currency,
-        property_type=property_type,
-        start=start,
-        end=end,
-        date_basis="posted_at_when_known_else_captured_at"
-    )
+    basis = {
+        "area": area,
+        "bedrooms": bedrooms,
+        "currency": currency,
+        "property_type": property_type,
+        "start": start,
+        "end": end,
+        "date_basis": "posted_at_when_known_else_captured_at"
+    }
 
     if count < MIN_COUNT:
-        return dict(
-            status="not_enough_data",
-            count=count,
-            minimum=MIN_COUNT,
-            filters=basis,
-            median=None,
-            p25=None,
-            p75=None,
-            examples=[]
-        )
+        return {
+            "status": "not_enough_data",
+            "count": count,
+            "minimum": MIN_COUNT,
+            "filters": basis,
+            "median": None,
+            "p25": None,
+            "p75": None,
+            "examples": []
+        }
 
-    examples = run("""SELECT source_code, source_url, price_amount, currency, posted_at, captured_at,
-       verification_method FROM comparable_listings WHERE """ + where + " ORDER BY captured_at DESC LIMIT 5", params)
+    examples = run(
+        """
+        SELECT
+            id,
+            source AS source_code,
+            source,
+            source_url,
+            price_amount,
+            currency,
+            posted_at,
+            captured_at,
+            match_reason,
+            advert_count
+        FROM comparable_properties
+        WHERE
+        """ + where + """
+        ORDER BY captured_at DESC NULLS LAST
+        LIMIT 5
+        """,
+        params
+    )
 
-    return dict(status="ok", **result, filters=basis, examples=examples)
+    return {
+        "status": "ok",
+        **result,
+        "filters": basis,
+        "examples": examples
+    }
 
 
 @app.get("/health")
@@ -135,9 +201,14 @@ def benchmark(
     canonical = resolve_area(area)
 
     if not canonical:
-        return {"status": "unsupported_area", "count": 0}
+        return {
+            "status": "unsupported_area",
+            "count": 0
+        }
 
-    result = summary(canonical, bedrooms, currency, property_type)
+    result = summary(
+        canonical, bedrooms, currency, property_type
+    )
 
     if result["status"] == "ok" and asking_price is not None:
         result["classification"] = (
@@ -156,14 +227,30 @@ def areas(
     currency: Currency = "ETB"
 ):
     names = run(
-        "SELECT DISTINCT area FROM comparable_listings WHERE bedrooms=:b AND currency=:c ORDER BY area",
-        {"b": bedrooms, "c": currency}
+        """
+        SELECT DISTINCT area
+        FROM comparable_properties
+        WHERE bedrooms = :beds
+          AND currency = :currency
+          AND property_type = :typ
+        ORDER BY area
+        """,
+        {
+            "beds": bedrooms,
+            "currency": currency,
+            "typ": property_type
+        }
     )
 
     return {
         "areas": [
-            summary(n["area"], bedrooms, currency, property_type)
-            for n in names
+            summary(
+                row["area"],
+                bedrooms,
+                currency,
+                property_type
+            )
+            for row in names
         ]
     }
 
@@ -179,7 +266,10 @@ def trends(
     currency: Currency = "ETB"
 ):
     if not start or not split or not end or not start < split < end:
-        raise HTTPException(422, "Provide start < split < end. End is exclusive.")
+        raise HTTPException(
+            422,
+            "Provide start < split < end. End is exclusive."
+        )
 
     canonical = resolve_area(area)
 
@@ -191,10 +281,18 @@ def trends(
         for d in (start, split, end)
     ]
 
-    first = summary(canonical, bedrooms, currency, property_type, a, b)
-    second = summary(canonical, bedrooms, currency, property_type, b, c)
+    first = summary(
+        canonical, bedrooms, currency, property_type, a, b
+    )
 
-    ok = first["status"] == second["status"] == "ok"
+    second = summary(
+        canonical, bedrooms, currency, property_type, b, c
+    )
+
+    ok = (
+        first["status"] == "ok"
+        and second["status"] == "ok"
+    )
 
     return {
         "status": "ok" if ok else "not_enough_data",
@@ -205,7 +303,6 @@ def trends(
             if ok else None
         )
     }
-
 
 
 @app.get("/api/v1/listings")
@@ -220,7 +317,10 @@ def listings(
     }
 
     conditions = [
-        "(CAST(:currency AS text) IS NULL OR currency = :currency)"
+        """
+        (CAST(:currency AS text) IS NULL
+        OR currency = :currency)
+        """
     ]
 
     if area:
@@ -229,74 +329,128 @@ def listings(
         if not matching_areas:
             return {"listings": []}
 
-        area_placeholders = []
+        placeholders = []
 
         for index, area_name in enumerate(matching_areas):
-            parameter_name = f"area_{index}"
-            area_placeholders.append(f":{parameter_name}")
-            params[parameter_name] = area_name
+            key = f"area_{index}"
+            placeholders.append(f":{key}")
+            params[key] = area_name
 
         conditions.append(
-            f"area IN ({', '.join(area_placeholders)})"
+            f"area IN ({', '.join(placeholders)})"
         )
 
     query = f"""
         SELECT
             id,
-            source_code,
+            source,
+            source AS source_code,
             source_url,
             area,
             property_type,
             bedrooms,
             size_m2,
+            floor,
             price_amount,
             currency,
             price_period,
             posted_at,
             captured_at,
-            verification_method
-        FROM comparable_listings
+            photo_url,
+            eligible,
+            match_reason,
+            advert_count
+        FROM property_listings
         WHERE {" AND ".join(conditions)}
-        ORDER BY captured_at DESC
+        ORDER BY captured_at DESC NULLS LAST
         LIMIT :limit
     """
 
-    rows = run(query, params)
-
-    return {"listings": rows}
-
+    return {"listings": run(query, params)}
 
 
 @app.get("/api/v1/sources/status")
 def sources():
+    rows = run(
+        """
+        SELECT
+            source AS code,
+            source AS name,
+            MAX(captured_at) AS last_collected_at,
+            COUNT(DISTINCT id) AS stored_listings
+        FROM adverts
+        GROUP BY source
+        ORDER BY source
+        """
+    )
+
     return {
-        "sources": run("""SELECT s.code, s.name, s.homepage, s.kind,
-          max(d.captured_at) FILTER (WHERE d.status='collected') AS last_collected_at,
-          count(DISTINCT l.id) AS stored_listings
-          FROM sources s LEFT JOIN dataset_snapshots d ON d.source_code=s.code
-          LEFT JOIN listings l ON l.source_code=s.code
-          GROUP BY s.code, s.name, s.homepage, s.kind ORDER BY s.code""")
+        "sources": [
+            {
+                **row,
+                "homepage": None,
+                "kind": "listing_source"
+            }
+            for row in rows
+        ]
     }
 
 
 # Property photos
 _photos = Path(__file__).resolve().parents[1] / "photos"
 _photos.mkdir(exist_ok=True)
-app.mount("/photos", StaticFiles(directory=_photos), name="photos")
+
+app.mount(
+    "/photos",
+    StaticFiles(directory=_photos),
+    name="photos"
+)
 
 
 @app.get("/api/v1/homes")
-def homes(area: str | None = None, max_price: float | None = None):
-    return {
-        "listings": run("""SELECT c.source_url, c.area, c.property_type, c.bedrooms, c.size_m2,
-            l.bathrooms, l.description, l.photo_url, c.price_amount, c.currency, c.posted_at
-            FROM comparable_listings c JOIN listings l ON l.id = c.id
-            WHERE c.currency = 'ETB' AND (CAST(:area AS text) IS NULL OR lower(c.area) = lower(CAST(:area AS text)))
-            AND (CAST(:max AS numeric) IS NULL OR c.price_amount <= CAST(:max AS numeric))
-            ORDER BY c.posted_at DESC NULLS LAST LIMIT 500""",
-            {"area": area, "max": max_price}
-        )
-    }
+def homes(
+    area: str | None = None,
+    max_price: float | None = None
+):
+    rows = run(
+        """
+        SELECT
+            id,
+            source,
+            source_url,
+            area,
+            sub_city,
+            property_type,
+            bedrooms,
+            size_m2,
+            floor,
+            photo_url,
+            price_amount,
+            currency,
+            price_period,
+            posted_at,
+            captured_at,
+            eligible,
+            match_reason,
+            advert_count
+        FROM property_listings
+        WHERE currency = 'ETB'
+          AND (
+              CAST(:area AS text) IS NULL
+              OR LOWER(area) = LOWER(CAST(:area AS text))
+          )
+          AND (
+              CAST(:max AS numeric) IS NULL
+              OR price_amount <= CAST(:max AS numeric)
+          )
+        ORDER BY posted_at DESC NULLS LAST,
+                 captured_at DESC NULLS LAST
+        LIMIT 500
+        """,
+        {"area": area, "max": max_price}
+    )
+
+    return {"listings": rows}
 
 
 # AI Chat Assistant
@@ -314,11 +468,9 @@ def chat(request: ChatRequest):
 
     try:
         reply = ask_gemini(request.message)
-
         return {"reply": reply}
 
     except Exception as error:
-        # Print the real error in the backend terminal for debugging.
         print("GEMINI CHAT ERROR:", repr(error))
 
         raise HTTPException(
