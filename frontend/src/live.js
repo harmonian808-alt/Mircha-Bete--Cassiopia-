@@ -1,6 +1,8 @@
 // Replaces the screens' sample data with adverts from the backend.
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '';
+
 export async function loadHomes() {
-  const res = await fetch('/api/v1/homes');
+  const res = await fetch(`${API_BASE_URL}/api/v1/homes`);
   if (!res.ok) throw new Error(res.status);
   return (await res.json()).listings;
 }
