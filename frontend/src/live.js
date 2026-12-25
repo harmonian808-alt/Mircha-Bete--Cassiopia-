@@ -34,7 +34,9 @@ function prepare(homes) {
       etb: h.price_amount, tier: h.price_amount < 35000 ? 'low' : h.price_amount < 60000 ? 'mid' : 'high',
       rangeEtb: s.median ? `Typical: ${money(s.low)} – ${money(s.high)}` : `Only ${s.count} similar adverts`,
       verdict: v, verdictTone: v === 'Below typical' ? 'low' : v === 'Above typical' ? 'high' : 'info',
-      desc: `<a href="${h.source_url}" target="_blank" rel="noopener">Open original advert</a>`, img: h.photo_url ? '/' + h.photo_url : noPhoto };
+      desc: `<a href="${h.source_url}" target="_blank" rel="noopener">Open original advert</a>`,img: h.photo_url
+  ? new URL(h.photo_url, API_BASE_URL || window.location.origin).href
+  : noPhoto };
   });
   return {
     names, stats, cards,
