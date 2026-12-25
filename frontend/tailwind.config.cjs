@@ -139,3 +139,4 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
 
 module.exports.content = ['./index.html', './src/**/*.{js,jsx,json}'];
 module.exports.plugins = [require('@tailwindcss/forms'), require('@tailwindcss/container-queries')];
+module.exports.content = ['./index.html', './src/**/*.{ts,tsx,js,jsx,json}'];
