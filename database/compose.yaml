@@ -1,0 +1,15 @@
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: mircha_bete
+      POSTGRES_USER: mircha
+      POSTGRES_PASSWORD: mircha_local
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - mircha_data:/var/lib/postgresql/data
+      - ./schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
+volumes:
+  mircha_data:
