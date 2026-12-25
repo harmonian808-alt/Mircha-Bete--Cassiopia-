@@ -1,42 +1,27 @@
-# Mircha Bete
+# Mircha Bete frontend
 
-Responsive React, Vite and Tailwind CSS frontend based on the four exported Stitch screens.
+React, TypeScript, Vite and Tailwind CSS rental discovery interface. The entrance, market pages and bilingual preferences are retained. The homepage uses an original architectural illustration and live property-group statistics.
 
-## Run locally
+## Run
 
-Install Node.js 20 or later, then run
+Start the database and FastAPI service using the instructions in the database folder. From this folder run
 
-~~~sh
-npm install
-npm run dev
-~~~
+    npm ci
+    npm run dev
 
-Open the local address printed in the terminal.
+Open the address printed by Vite. The development proxy forwards /api to http://localhost:8000. Set MIRCHA_API_TARGET to change the target. For production, serve the built files with /api routed to FastAPI.
 
-## Production build
+## Features
 
-~~~sh
-npm run build
-npm run preview
-~~~
+Home listings show one card per estimated property group. A grouped card shows the number of similar adverts. Open its details to see all original links. The homepage evidence band shows collected records, distinct links, estimated groups and comparable groups. The example expands to show both source links.
 
-## Screens
+Rent checker and area pages open in Live data mode. Example data remains available separately for reviewing the earlier interfaces and is labelled. Rent comparisons display the number of different homes used and keep currencies separate.
 
-- Fair Rent Checker with structured and pasted-advert inputs, ETB results, comparisons, trends and sample listings
-- Market Dashboard
-- Areas & Trends
-- Data & Sources
-- English and Amharic language controls
+## Checks
 
-The screens use illustrative local data. No live market API or database is connected. Replace the sample data in the screen scripts with calls to the team's backend before presenting results as real market estimates.
+    npm test
+    npm run build
 
-The sample property photos were recovered from the Stitch screen export because separate original photo files were unavailable. They may have lower resolution and minor reconstruction artifacts.
+Fourteen component tests passed, including grouped links, search, details, preferences and policy navigation. The production build is checked separately. The source package includes local artwork and the photographs that could be matched to listing IDs in the supplied archive.
 
-## Project files
-
-- \`src/App.jsx\` handles screen navigation and language selection.
-- \`src/stitch-pages.json\` contains the exported screen markup and interactions.
-- \`src/stitch.css\` contains the screen-specific icon styles.
-- \`src/styles.css\` contains responsive adjustments.
-- \`tailwind.config.cjs\` contains the Stitch design tokens.
-- \`public/fonts\` and \`public/images\` contain local assets.
+Account sign-in and property management require backend services that were not provided. The rental assistant is not connected in this package. Policies should be reviewed by the project owner before public deployment.

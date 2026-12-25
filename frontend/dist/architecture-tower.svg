@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 510" fill="none">
+  <defs>
+    <pattern id="brick" width="12" height="7" patternUnits="userSpaceOnUse">
+      <rect width="12" height="7" fill="#d99959"/>
+      <path d="M0 0h12M0 3.5h12M3 0v3.5M9 3.5V7" stroke="#f4bd7b" stroke-width=".7"/>
+      <path d="M0 6.5h12" stroke="#b77540" stroke-width=".5"/>
+    </pattern>
+    <pattern id="shade" width="12" height="7" patternUnits="userSpaceOnUse">
+      <rect width="12" height="7" fill="#8d4c29"/>
+      <path d="M0 0h12M0 3.5h12M3 0v3.5M9 3.5V7" stroke="#ad683d" stroke-width=".7"/>
+    </pattern>
+    <g id="window">
+      <path d="M0 0h23v28H0z" fill="#744622"/>
+      <path d="M3 3h17v21H3z" fill="#7499a1"/>
+      <path d="M3 16h17M11 3v21" stroke="#394f53" stroke-width="1.5"/>
+      <path d="M-2 27h27v3H-2z" fill="#e6ad6b"/>
+    </g>
+  </defs>
+  <g transform="translate(119 25)">
+    <path d="M0 7l111-7 48 17-111 9z" fill="#f2bd81"/>
+    <path d="M0 7l111-7v152L0 161z" fill="url(#brick)"/>
+    <path d="M111 0l48 17v152l-48-17z" fill="url(#shade)"/>
+    <path d="M-3 5l114-8 51 18v4l-51-17L-3 9z" fill="#613b28"/>
+    <g transform="translate(54 29) skewY(-4)"><use href="#window"/></g>
+    <g transform="translate(54 80) skewY(-4)"><use href="#window"/></g>
+    <path d="M124 27l17 6v22l-17-6zM124 80l17 6v22l-17-6z" fill="#553b2c"/>
+    <path d="M127 32l11 4v14l-11-4zM127 85l11 4v14l-11-4z" fill="#64858b"/>
+  </g>
+  <g transform="translate(164 149)">
+    <path d="M0 7l116-8 53 18-117 10z" fill="#f0b879"/>
+    <path d="M0 7l116-8v167L0 177z" fill="url(#brick)"/>
+    <path d="M116-1l53 18v168l-53-19z" fill="url(#shade)"/>
+    <path d="M-3 5l119-9 56 19v4L116 1-3 9z" fill="#613b28"/>
+    <g transform="translate(50 32) skewY(-4)"><use href="#window"/></g>
+    <g transform="translate(50 89) skewY(-4)"><use href="#window"/></g>
+    <path d="M132 31l18 6v23l-18-6zM132 88l18 6v23l-18-6z" fill="#55747b"/>
+  </g>
+  <g transform="translate(110 290)">
+    <path d="M0 8l128-9 56 20-130 10z" fill="#f0b879"/>
+    <path d="M0 8l128-9v224H0z" fill="url(#brick)"/>
+    <path d="M128-1l56 20v204h-56z" fill="url(#shade)"/>
+    <path d="M-3 5l131-9 59 20v5L128 1-3 10z" fill="#613b28"/>
+    <g transform="translate(51 33) skewY(-4)"><use href="#window"/></g>
+    <g transform="translate(51 93) skewY(-4)"><use href="#window"/></g>
+    <g transform="translate(51 153) skewY(-4)"><use href="#window"/></g>
+    <path d="M144 34l20 7v24l-20-7zM144 94l20 7v24l-20-7zM144 154l20 7v24l-20-7z" fill="#527780"/>
+  </g>
+</svg>

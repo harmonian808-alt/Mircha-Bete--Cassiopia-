@@ -1,3 +1,10 @@
 import { defineConfig } from 'vite';
 
-export default defineConfig({});
+export default defineConfig({
+  server: {
+    proxy: {
+      '/api': process.env.MIRCHA_API_TARGET || 'http://localhost:8000',
+      '/photos': process.env.MIRCHA_API_TARGET || 'http://localhost:8000'
+    }
+  }
+});
