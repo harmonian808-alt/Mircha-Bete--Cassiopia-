@@ -43,8 +43,10 @@ export function canonicalArea(value: string) {
 export function areaLabel(value: string, language: 'en' | 'am') {
   return language === 'am' ? Object.entries(areaNames).reduce((s,[en,am]) => s.replace(new RegExp('\\b' + en + '\\b','gi'),am),value) : value;
 }
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '';
+
 export async function request<T>(path: string, signal?: AbortSignal): Promise<T> {
-  const response = await fetch('/api/v1/' + path, { signal });
+  const response = await fetch(`${API_BASE_URL}/api/v1/${path}`, { signal });
   if (!response.ok) throw new Error('Request failed');
   return response.json() as Promise<T>;
 }
