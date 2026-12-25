@@ -1,0 +1,25 @@
+{
+  "input_records": 431,
+  "unique_advert_links": 412,
+  "property_groups": 411,
+  "eligible_property_groups": 323,
+  "merged_groups": 1,
+  "example": [
+    {
+      "source_url": "https://betdelala.com/property/4060-2-bedroom-76-sqm-ayat-49-block-32-condominium-addis-ababa-ethiopia",
+      "area": "Ayat",
+      "bedrooms": 2,
+      "size_m2": 76,
+      "price_amount": 37000,
+      "currency": "ETB"
+    },
+    {
+      "source_url": "https://betdelala.com/property/4060-49-2-bedroom-72-sqm-ayat-49-addis-ababa-ethiopia",
+      "area": "Ayat",
+      "bedrooms": 2,
+      "size_m2": 72,
+      "price_amount": 35000,
+      "currency": "ETB"
+    }
+  ]
+}

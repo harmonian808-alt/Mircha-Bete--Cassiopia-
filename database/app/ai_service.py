@@ -44,8 +44,8 @@ def ask_gemini(message: str) -> str:
                         "Never invent property listings, prices, or facts. "
                         "If you do not have verified information, say so."
                     ),
-                    temperature=0.3,
-                    max_output_tokens=500,
+                    thinking_config=types.ThinkingConfig(thinking_level="low"),
+                    max_output_tokens=2000,
                 ),
             )
 
