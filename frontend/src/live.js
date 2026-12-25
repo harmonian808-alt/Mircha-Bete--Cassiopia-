@@ -52,7 +52,40 @@ export function liveScript(script, homes) {
   const swap = (s, name, value) => s.replace(new RegExp(`(^[ \\t]*)const ${name} = [\\[{][\\s\\S]*?\\n\\1[\\]}];`, 'm'), `$1const ${name} = ${value};`);
   for (const [name, key] of [['MARKET_DATA', 'market'], ['HOME_PROPERTIES', 'cards'], ['DASH_DATA', 'dash'], ['AREAS_DB', 'areas'], ['RECORDS', 'records']])
     script = swap(script, name, `window.__live.${key}`);
+  // Areas we don't know must show "not enough data", never another area's figures.
+  script = script.replace(/function resolveAreaAlias[\s\S]*?(?=function setInputMode)/, `function resolveAreaAlias(raw) {
+      const q = String(raw || '').trim().toLowerCase();
+      if (!q) return 'CMC';
+      const has = word => word && q.includes(word.toLowerCase());
+      const known = [...window.__live.names].sort((a, b) => b.length - a.length)
+        .find(n => has(n) || has(window.__live.stats(n).am));
+      if (known) return known;
+      const alias = Object.entries(AREA_ALIASES).find(([, list]) => list.some(has));
+      return alias ? alias[0] : String(raw).trim().replace(/[<>&"']/g, '');
+    }
+
+    `);
+  // Read the pasted advert instead of showing a fixed example.
+  script = script.replace(/function analyzePastedAdvert[\s\S]*?(?=function evaluateCheck)/, `function analyzePastedAdvert() {
+      const field = document.querySelector('#panel-paste textarea');
+      const raw = field ? field.value : '';
+      const low = raw.toLowerCase();
+      const area = [...window.__live.names].sort((a, b) => b.length - a.length)
+        .find(n => low.includes(n.toLowerCase()) || (window.__live.stats(n).am && low.includes(window.__live.stats(n).am)));
+      const beds = low.match(/([1-4])\\s*-?\\s*(?:bed|br|መኝታ)/) || low.match(/ባለ\\s*([1-4])/);
+      const price = low.match(/(\\d[\\d,.]*)\\s*(k|ሺ)?\\s*(?:birr|etb|ብር)/) || low.match(/(?:price|rent|ዋጋ)\\D{0,10}(\\d[\\d,.]*)\\s*(k|ሺ)?/);
+      if (!area || !beds || !price) return alert('Could not read the area, bedrooms and price. Please use the form instead.');
+      setInputMode('structured');
+      document.getElementById('input-area').value = area;
+      document.getElementById('input-bedrooms').value = beds[1];
+      document.getElementById('input-type').value = /villa|house|ቪላ/.test(low) ? 'House' : 'Apartment';
+      document.getElementById('input-price').value = Math.round(parseFloat(price[1].replace(/,/g, '')) * (price[2] ? 1000 : 1));
+      evaluateCheck();
+    }
+
+    `);
   return script
+    .replace('`${normalizedArea} (${data.am})`', '`${normalizedArea}${data.am ? ` (${data.am})` : ""}`')
     .replace('const data = MARKET_DATA[normalizedArea];', 'const data = window.__live.stats(normalizedArea, bedrooms, propType);')
     .replace('Math.round(val * 0.82)', 'a.range[br].low').replace('Math.round(val * 1.18)', 'a.range[br].high');
 }
@@ -71,6 +104,12 @@ export function liveDom(homes) {
     const box = card($(id));
     if (box) box.innerHTML = `<span id="${id}">${box.querySelector('#' + id).textContent}</span><strong style="font-size:1.6rem">${value}</strong>`;
   }
+  if ($('filter-prop-type')) [...$('filter-prop-type').options].forEach(o => { if (o.value === 'Condominium') o.remove(); });
+  // The design had fixed counts on these buttons: show the real 2-bedroom counts.
+  document.querySelectorAll('button').forEach(b => {
+    const name = b.textContent.match(/View (CMC|Bole)/)?.[1];
+    if (name) b.textContent = `View ${name} (${d.stats(name, 2).count} adverts)`;
+  });
   if ($('filter-prop-area')) $('filter-prop-area').innerHTML = '<option value="all">All areas</option>' + d.names.map(n => `<option>${n}</option>`).join('');
   // Remove the design-preview wording now that the data is real.
   const walk = document.createTreeWalker(document.body, 4);

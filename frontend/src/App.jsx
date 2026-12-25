@@ -2,6 +2,7 @@ import React, { useLayoutEffect, useState } from 'react';
 import pages from './stitch-pages.json';
 import './stitch.css';
 import { loadHomes, liveScript, liveDom } from './live.js';
+import { setupExtras } from './extras.js';
 import ChatWidget from './ChatWidget.jsx';
 
 const routes = {
@@ -46,10 +47,10 @@ export default function App() {
     window.setLanguage = (language) => {
       selectedLanguage = language;
       setScreenLanguage(language);
-      if (homes) liveDom(homes);
+      if (homes) { liveDom(homes); setupExtras(homes); }
     };
     if (selectedLanguage !== 'en') window.setLanguage(selectedLanguage);
-    else if (homes) liveDom(homes);
+    else if (homes) { liveDom(homes); setupExtras(homes); }
     return () => {
       for (const name of screen.functions) delete window[name];
     };
